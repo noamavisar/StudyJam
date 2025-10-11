@@ -347,12 +347,18 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onDeleteTask, onAddSubtask, o
       </form>
       
       {/* AI & Flashcard Actions */}
-      <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-200/50 dark:border-slate-700/50 -mx-3 px-3 -mb-3 pb-3">
+      <div className="flex items-center justify-end space-x-1 pt-2 border-t border-slate-200/50 dark:border-slate-700/50 -mx-3 px-3 -mb-3 pb-3">
         {(task.flashcards && task.flashcards.length > 0) && (
             <button onClick={handleOpenFlashcardTaskInternal} className="flex items-center space-x-1 text-xs px-2 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-700/50" title="Study Flashcards for this task">
                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" className="w-4 h-4"><path d="M2.5 3.5A1.5 1.5 0 0 0 1 5v6A1.5 1.5 0 0 0 2.5 12.5h11A1.5 1.5 0 0 0 15 11V5a1.5 1.5 0 0 0-1.5-1.5h-11Zm-1.5 8v1A1.5 1.5 0 0 0 2.5 14h11a1.5 1.5 0 0 0 1.5-1.5v-1a.5.5 0 0 0-1 0v.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-.5a.5.5 0 0 0-1 0Z" /></svg>
             </button>
         )}
+        <button onClick={() => onOpenAIAssistant('firstStep', task)} className="flex items-center space-x-1 text-xs px-2 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-700/50" title="Suggest First Step">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" className="w-4 h-4"><path d="M5.75 2.5a.75.75 0 0 0-1.5 0v1.5H2.75a.75.75 0 0 0 0 1.5h1.5V7h-1.5a.75.75 0 0 0 0 1.5h1.5v1.5a.75.75 0 0 0 1.5 0v-1.5h1.5a.75.75 0 0 0 0-1.5H5.75V5.5h1.5a.75.75 0 0 0 0-1.5h-1.5V2.5Z" /><path d="M10.219 4.415a.75.75 0 0 1 1.06 0l2.5 2.5a.75.75 0 0 1 0 1.06l-2.5 2.5a.75.75 0 1 1-1.06-1.06L11.938 8 10.22 6.28a.75.75 0 0 1-.001-1.06Z" /></svg>
+        </button>
+        <button onClick={() => onOpenAIAssistant('tips', task)} className="flex items-center space-x-1 text-xs px-2 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-700/50" title="Get Learning Tips">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" className="w-4 h-4"><path d="M8 1.75a2.25 2.25 0 0 0-2.25 2.25c0 1.223.99 3.03 2.055 4.794a.75.75 0 0 0 1.39 0C10.26 7.03 11.25 5.223 11.25 4A2.25 2.25 0 0 0 8 1.75Z" /><path d="M3.75 8a4.25 4.25 0 0 0 4.25 4.25A4.25 4.25 0 0 0 12.25 8a.75.75 0 0 0-1.5 0 2.75 2.75 0 0 1-2.75 2.75A2.75 2.75 0 0 1 5.25 8a.75.75 0 0 0-1.5 0Z" /><path d="M5.5 13.25a.75.75 0 0 0 0 1.5h5a.75.75 0 0 0 0-1.5h-5Z" /></svg>
+        </button>
         <button onClick={() => onOpenAIAssistant('breakdown', task)} className="flex items-center space-x-1 text-xs px-2 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-700/50" title="Break down with AI">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" className="w-4 h-4"><path fillRule="evenodd" d="M5 2a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 5 2ZM5.75 6a.75.75 0 0 0-1.5 0v1.5a.75.75 0 0 0 1.5 0V6Zm-1.5 3.75a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-1.5a.75.75 0 0 1-.75-.75Zm2.25.75a.75.75 0 0 0 0-1.5h8.5a.75.75 0 0 0 0 1.5h-8.5Zm0-3a.75.75 0 0 0 0-1.5h8.5a.75.75 0 0 0 0 1.5h-8.5Zm0-3a.75.75 0 0 0 0-1.5h8.5a.75.75 0 0 0 0 1.5h-8.5Z" clipRule="evenodd" /></svg>
         </button>

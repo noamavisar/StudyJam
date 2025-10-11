@@ -25,7 +25,7 @@ export enum FlashcardReviewStatus {
   Learned = 'Learned',
 }
 
-export type AIAssistantMode = 'breakdown' | 'tips';
+export type AIAssistantMode = 'breakdown' | 'tips' | 'firstStep';
 
 export interface Subtask {
   id: string;

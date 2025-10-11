@@ -103,6 +103,24 @@ export async function generateLearningTips(topic: string): Promise<string> {
     return response.text || "";
 }
 
+export async function generateFirstStep(title: string, description: string | undefined): Promise<string> {
+    const prompt = `A user is procrastinating on the following task. Task Title: "${title}". Description: "${description || 'No description provided.'}". Your goal is to suggest a single, ridiculously easy "first step" to help them overcome inertia. This step should be so small it feels effortless, like opening a document or putting one dish away. Return ONLY the single sentence describing the first step as a JSON string.`;
+    const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+        config: {
+            responseMimeType: "application/json",
+            responseSchema: { type: Type.STRING }
+        }
+    });
+
+    const text = response.text;
+    if (typeof text !== 'string' || !text.trim()) {
+        return "Open the relevant document.";
+    }
+    return JSON.parse(text);
+}
+
 export async function generateFlashcards(topic: string, files: File[], linkFiles: ProjectFile[]): Promise<Flashcard[]> {
     const fileParts = await Promise.all(files.map(fileToGenerativePart));
     const linkParts = linkFiles.map(f => ({ text: `Web Resource Reference: ${f.name} at ${f.url}` }));

@@ -11,9 +11,10 @@ interface AIAssistantModalProps {
   content: string | string[] | null;
   onSubmit: (topic: string) => void;
   onAddSubtasks: (subtasks: string[]) => void;
+  onAddFirstStep: (step: string) => void;
 }
 
-const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onClose, mode, task, isLoading, content, onSubmit, onAddSubtasks }) => {
+const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onClose, mode, task, isLoading, content, onSubmit, onAddSubtasks, onAddFirstStep }) => {
   const [topic, setTopic] = useState('');
 
   useEffect(() => {
@@ -24,8 +25,13 @@ const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onClose, mo
     }
   }, [task, isOpen]);
 
-  const title = mode === 'breakdown' ? 'AI Task Breakdown' : 'AI Learning Tips';
-  const buttonText = mode === 'breakdown' ? 'Generate Sub-tasks' : 'Get Tips';
+  const title = mode === 'breakdown' ? 'AI Task Breakdown'
+    : mode === 'tips' ? 'AI Learning Tips'
+    : 'AI First Step Suggestion';
+    
+  const buttonText = mode === 'breakdown' ? 'Generate Sub-tasks'
+    : mode === 'tips' ? 'Get Tips'
+    : 'Suggest First Step';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +48,7 @@ const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onClose, mo
             <label htmlFor="ai-topic" className="block text-sm font-medium text-slate-600 dark:text-slate-300">
               {mode === 'breakdown' 
                 ? (task ? `Breakdown "${task.title}" into sub-tasks:` : 'Topic to breakdown into tasks:')
-                : 'Topic for tips'}
+                : `Topic for ${mode === 'tips' ? 'tips' : 'a first step'}`}
             </label>
             <input
               type="text"
@@ -67,15 +73,17 @@ const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onClose, mo
         )}
         
         {content && (
-            <div className="mt-4 p-4 bg-white/50 dark:bg-slate-900/50 border border-jam-border dark:border-slate-700 rounded-lg max-h-64 overflow-y-auto">
-            {typeof content === 'string' ? (
-                <div className="prose prose-sm prose-slate dark:prose-invert" dangerouslySetInnerHTML={{ __html: content.replace(/\n/g, '<br />') }} />
-            ) : (
+          <div className="mt-4 p-4 bg-white/50 dark:bg-slate-900/50 border border-jam-border dark:border-slate-700 rounded-lg max-h-64 overflow-y-auto">
+            {mode === 'breakdown' && Array.isArray(content) ? (
                 <ul className="list-disc list-inside space-y-2 text-jam-dark dark:text-slate-300">
                 {content.map((item, index) => <li key={index}>{item}</li>)}
                 </ul>
-            )}
-            </div>
+            ) : mode === 'tips' && typeof content === 'string' ? (
+                <div className="prose prose-sm prose-slate dark:prose-invert" dangerouslySetInnerHTML={{ __html: content.replace(/\n/g, '<br />') }} />
+            ) : mode === 'firstStep' && typeof content === 'string' ? (
+                <p className="text-jam-dark dark:text-slate-300">{content}</p>
+            ) : null}
+          </div>
         )}
 
         {mode === 'breakdown' && Array.isArray(content) && content.length > 0 && (
@@ -84,6 +92,13 @@ const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onClose, mo
               {task ? 'Add as Sub-tasks to Card' : 'Add as New Tasks to Board'}
             </button>
           </div>
+        )}
+        {mode === 'firstStep' && typeof content === 'string' && content.length > 0 && (
+            <div className="flex justify-end pt-4">
+                <button onClick={() => onAddFirstStep(content as string)} className="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700">
+                    Add as First Sub-task
+                </button>
+            </div>
         )}
       </div>
     </Modal>

@@ -18,7 +18,7 @@ import LearningTipBar from './components/LearningTipBar';
 import UndoToast from './components/UndoToast';
 import ConfirmationModal from './components/ConfirmationModal';
 import { Task, TaskStatus, Priority, Project, Subtask, AIAssistantMode, Flashcard, ResourceType, ProjectFile, LastDeletedTaskInfo, FlashcardDeck, FlashcardReviewStatus } from './types';
-import { generateStudySprint, generateFlashcards, generateTaskBreakdown, generateLearningTips, verifyAndCorrectFlashcards } from './services/geminiService';
+import { generateStudySprint, generateFlashcards, generateTaskBreakdown, generateLearningTips, generateFirstStep, verifyAndCorrectFlashcards } from './services/geminiService';
 import { fileToDataUrl, dataUrlToFile, parseGoogleUrl } from './utils/fileUtils';
 import { setFile, getFile, deleteFile, clearFiles } from './utils/idb';
 
@@ -393,13 +393,16 @@ const App: React.FC = () => {
     setAiIsLoading(true);
     setAiContent(null);
     try {
+      const description = aiAssistantTask ? aiAssistantTask.description : undefined;
       if (aiAssistantMode === 'breakdown') {
-        const description = aiAssistantTask ? aiAssistantTask.description : undefined;
         const subtasks = await generateTaskBreakdown(topic, description);
         setAiContent(subtasks);
-      } else {
+      } else if (aiAssistantMode === 'tips') {
         const tips = await generateLearningTips(topic);
         setAiContent(tips);
+      } else if (aiAssistantMode === 'firstStep') {
+        const step = await generateFirstStep(topic, description);
+        setAiContent(step);
       }
     } catch (error: any) {
       alert(`AI Error: ${error.message}`);
@@ -429,6 +432,21 @@ const App: React.FC = () => {
     }
     setIsAIAssistantModalOpen(false);
   };
+
+  const handleAddFirstStepFromAI = (step: string) => {
+    if (aiAssistantTask) {
+        const newSubtask: Subtask = { id: uuidv4(), text: step, completed: false };
+        updateActiveProject(proj => ({
+            ...proj,
+            tasks: proj.tasks.map(t =>
+                t.id === aiAssistantTask.id
+                    ? { ...t, subtasks: [newSubtask, ...(t.subtasks || [])] } // prepend
+                    : t
+            )
+        }));
+    }
+    setIsAIAssistantModalOpen(false);
+};
 
   // Sprint Generator
   const handleGenerateSprint = async (topic: string, duration: number, resources: ResourceType[], files: File[], linkFiles: ProjectFile[]) => {
@@ -693,6 +711,7 @@ const App: React.FC = () => {
           content={aiContent}
           onSubmit={handleAIAssistantSubmit}
           onAddSubtasks={handleAddSubtasksFromAI}
+          onAddFirstStep={handleAddFirstStepFromAI}
         />
       )}
       
