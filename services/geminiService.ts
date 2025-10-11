@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
-import { Task, ResourceType, Flashcard, ProjectFile } from '../types';
+import { v4 as uuidv4 } from 'uuid';
+import { Task, ResourceType, Flashcard, ProjectFile, FlashcardReviewStatus } from '../types';
 
 // In a real environment, this is provided externally.
 const API_KEY = process.env.API_KEY as string;
@@ -11,6 +12,8 @@ declare global {
     MathJax: any;
   }
 }
+
+type AIGeneratedFlashcard = Omit<Flashcard, 'id' | 'reviewStatus'>;
 
 const fileToGenerativePart = async (file: File) => {
     const base64EncodedData = await new Promise<string>((resolve, reject) => {
@@ -148,7 +151,12 @@ export async function generateFlashcards(topic: string, files: File[], linkFiles
     }
 
     try {
-        return JSON.parse(text);
+        const parsedCards: AIGeneratedFlashcard[] = JSON.parse(text);
+        return parsedCards.map(card => ({
+            ...card,
+            id: uuidv4(),
+            reviewStatus: FlashcardReviewStatus.New
+        }));
     } catch (e) {
         console.error("Failed to parse flashcards JSON:", e);
         throw new Error("The AI returned an invalid format for the flashcards. Please try again.");
@@ -296,7 +304,7 @@ async function processTextForCorrection(text: string): Promise<string> {
                         console.log('Correction successful:', correctedPart);
                         processedParts.push(correctedPart);
                     } catch (finalError) {
-                        console.error('AI correction also failed. Keeping original broken text.', finalError);
+                        console.error('AI correction also failed. Keeping original text.', finalError);
                         processedParts.push(part); // Keep original broken one
                     }
                 } catch (correctionError) {
@@ -344,7 +352,7 @@ export async function verifyAndCorrectFlashcards(flashcards: Flashcard[]): Promi
         flashcards.map(async (card) => {
             const correctedQuestion = await processTextForCorrection(card.question);
             const correctedAnswer = await processTextForCorrection(card.answer);
-            return { question: correctedQuestion, answer: correctedAnswer, reviewStatus: card.reviewStatus };
+            return { ...card, question: correctedQuestion, answer: correctedAnswer };
         })
     );
     

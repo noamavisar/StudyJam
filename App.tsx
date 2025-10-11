@@ -8,7 +8,8 @@ import AddTaskModal from './components/AddTaskModal';
 import AIAssistantModal from './components/AIAssistantModal';
 import LearningResourcesModal from './components/LearningResourcesModal';
 import FlashcardsModal from './components/FlashcardsModal';
-import FileManagerModal from './components/FileManagerModal';
+import AIFlashcardsHubModal from './components/AIFlashcardsHubModal';
+import EditDeckModal from './components/EditDeckModal';
 import SettingsModal from './components/SettingsModal';
 import ImportFromSheetModal from './components/ImportFromSheetModal';
 import ProjectManager from './components/ProjectManager';
@@ -16,7 +17,6 @@ import ProjectFilesModal from './components/ProjectFilesModal';
 import LearningTipBar from './components/LearningTipBar';
 import UndoToast from './components/UndoToast';
 import ConfirmationModal from './components/ConfirmationModal';
-import FlashcardLibrary from './components/FlashcardLibrary';
 import { Task, TaskStatus, Priority, Project, Subtask, AIAssistantMode, Flashcard, ResourceType, ProjectFile, LastDeletedTaskInfo, FlashcardDeck, FlashcardReviewStatus } from './types';
 import { generateStudySprint, generateFlashcards, generateTaskBreakdown, generateLearningTips, verifyAndCorrectFlashcards } from './services/geminiService';
 import { fileToDataUrl, dataUrlToFile, parseGoogleUrl } from './utils/fileUtils';
@@ -31,9 +31,10 @@ function useLocalStorage<T>(key: string, initialValue: T): [T, React.Dispatch<Re
       // Data hydration for older versions
       if (key === 'projects' && Array.isArray(parsedItem)) {
           return parsedItem.map((proj: any) => {
-              const needsOrderMigration = proj.tasks && proj.tasks.length > 0 && proj.tasks.some((t: any) => t.order === undefined);
               let newTasks = proj.tasks || [];
 
+              // Hydrate tasks with order and card IDs
+              const needsOrderMigration = newTasks.length > 0 && newTasks.some((t: any) => t.order === undefined);
               if (needsOrderMigration) {
                   newTasks = [...newTasks].sort((a, b) => {
                       const hasDayA = a.day != null;
@@ -41,24 +42,29 @@ function useLocalStorage<T>(key: string, initialValue: T): [T, React.Dispatch<Re
                       if (hasDayA && !hasDayB) return -1;
                       if (!hasDayA && hasDayB) return 1;
                       if (hasDayA && hasDayB) return a.day! - b.day!;
-                      
                       const dateA = a.dueDate ? new Date(a.dueDate) : null;
                       const dateB = b.dueDate ? new Date(b.dueDate) : null;
-
                       if (dateA && !dateB) return -1;
                       if (!dateA && dateB) return 1;
                       if (dateA && dateB) return dateA.getTime() - b.getTime();
-                      
                       return 0;
                   }).map((task: Task, index: number) => ({...task, order: index}));
               }
+              newTasks = newTasks.map((task: any) => ({
+                ...task,
+                flashcards: (task.flashcards || []).map((card: any) => ({
+                    ...card,
+                    id: card.id || uuidv4(), // Ensure legacy task-based cards have IDs
+                }))
+              }));
               
               const flashcardDecks = (proj.flashcardDecks || []).map((deck: any) => ({
                 ...deck,
                 name: deck.name || deck.topic, // Migrate from topic to name
                 flashcards: (deck.flashcards || []).map((card: any) => ({
                   ...card,
-                  reviewStatus: card.reviewStatus || FlashcardReviewStatus.New, // Hydrate older cards with default status
+                  id: card.id || uuidv4(), // Ensure legacy deck cards have IDs
+                  reviewStatus: card.reviewStatus || FlashcardReviewStatus.New,
                 })),
               }));
 
@@ -68,16 +74,9 @@ function useLocalStorage<T>(key: string, initialValue: T): [T, React.Dispatch<Re
                   timerSettings.exam = 180;
                   delete timerSettings.longBreak;
               }
-              if (timerSettings.exam === undefined) {
-                  timerSettings.exam = 180;
-              }
-              if (timerSettings.promptForRitual === undefined) {
-                timerSettings.promptForRitual = true;
-              }
-              if (timerSettings.enableNotifications === undefined) {
-                timerSettings.enableNotifications = false;
-              }
-
+              if (timerSettings.exam === undefined) timerSettings.exam = 180;
+              if (timerSettings.promptForRitual === undefined) timerSettings.promptForRitual = true;
+              if (timerSettings.enableNotifications === undefined) timerSettings.enableNotifications = false;
 
               return {
                   ...createDefaultProject(), // ensure all keys exist
@@ -144,8 +143,9 @@ const App: React.FC = () => {
   const [isAddTaskModalOpen, setIsAddTaskModalOpen] = useState(false);
   const [isAIAssistantModalOpen, setIsAIAssistantModalOpen] = useState(false);
   const [isSprintGeneratorOpen, setIsSprintGeneratorOpen] = useState(false);
-  const [isFlashcardGeneratorOpen, setIsFlashcardGeneratorOpen] = useState(false);
+  const [isAIFlashcardsHubOpen, setIsAIFlashcardsHubOpen] = useState(false);
   const [isFlashcardsModalOpen, setIsFlashcardsModalOpen] = useState(false);
+  const [isEditDeckModalOpen, setIsEditDeckModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isProjectManagerOpen, setIsProjectManagerOpen] = useState(false);
@@ -159,7 +159,8 @@ const App: React.FC = () => {
   const [aiContent, setAiContent] = useState<string | string[] | null>(null);
 
   // Flashcards state
-  const [studyingDeckId, setStudyingDeckId] = useState<string | null>(null);
+  const [studyingDeck, setStudyingDeck] = useState<FlashcardDeck | null>(null);
+  const [deckToEdit, setDeckToEdit] = useState<FlashcardDeck | null>(null);
   const [isLatexRendering, setIsLatexRendering] = useState(false);
 
   // Undo Delete State
@@ -466,16 +467,15 @@ const App: React.FC = () => {
               const newDeck: FlashcardDeck = {
                 id: uuidv4(),
                 name: topic,
-                flashcards: verifiedCards.map(c => ({...c, reviewStatus: FlashcardReviewStatus.New })),
+                flashcards: verifiedCards,
                 createdAt: new Date().toISOString(),
               };
               updateActiveProject(proj => ({
                 ...proj,
                 flashcardDecks: [...proj.flashcardDecks, newDeck]
               }));
-              setIsFlashcardGeneratorOpen(false);
-              // Open the study modal for the newly created deck
-              setStudyingDeckId(newDeck.id);
+              setIsAIFlashcardsHubOpen(false);
+              setStudyingDeck(newDeck);
               setIsFlashcardsModalOpen(true);
           } else {
               alert("The AI didn't generate any flashcards. Please try again.");
@@ -488,17 +488,18 @@ const App: React.FC = () => {
   };
 
   const handleOpenFlashcardsModal = (deck: FlashcardDeck) => {
-    setStudyingDeckId(deck.id);
+    setStudyingDeck(deck);
     setIsFlashcardsModalOpen(true);
   };
 
-  const handleUpdateFlashcardStatus = (deckId: string, cardIndex: number, status: FlashcardReviewStatus) => {
+  const handleUpdateFlashcardStatus = (deckId: string, cardId: string, status: FlashcardReviewStatus) => {
       updateActiveProject(proj => ({
           ...proj,
           flashcardDecks: proj.flashcardDecks.map(deck => {
               if (deck.id === deckId) {
-                  const newFlashcards = [...deck.flashcards];
-                  newFlashcards[cardIndex] = { ...newFlashcards[cardIndex], reviewStatus: status };
+                  const newFlashcards = deck.flashcards.map(card => 
+                    card.id === cardId ? { ...card, reviewStatus: status } : card
+                  );
                   return { ...deck, flashcards: newFlashcards };
               }
               return deck;
@@ -507,17 +508,17 @@ const App: React.FC = () => {
   };
 
   const handleForceRenderFlashcards = async () => {
-    const deckToCorrect = activeProject?.flashcardDecks.find(d => d.id === studyingDeckId);
-    if (!deckToCorrect) return;
+    if (!studyingDeck) return;
 
     setIsLatexRendering(true);
     try {
-        const correctedCards = await verifyAndCorrectFlashcards(deckToCorrect.flashcards);
-        if (studyingDeckId) {
+        const correctedCards = await verifyAndCorrectFlashcards(studyingDeck.flashcards);
+        if (studyingDeck) {
              updateActiveProject(proj => ({
                 ...proj,
-                flashcardDecks: proj.flashcardDecks.map(d => d.id === studyingDeckId ? {...d, flashcards: correctedCards} : d)
+                flashcardDecks: proj.flashcardDecks.map(d => d.id === studyingDeck.id ? {...d, flashcards: correctedCards} : d)
              }));
+             setStudyingDeck(prev => prev ? { ...prev, flashcards: correctedCards } : null);
         }
     } catch (error: any) {
         alert(`Failed to correct formulas: ${error.message}`);
@@ -542,11 +543,17 @@ const App: React.FC = () => {
     });
   };
 
-  const handleUpdateDeckName = (deckId: string, newName: string) => {
+  const handleUpdateDeck = (deckId: string, updates: Partial<Pick<FlashcardDeck, 'name' | 'flashcards'>>) => {
     updateActiveProject(proj => ({
         ...proj,
-        flashcardDecks: proj.flashcardDecks.map(d => d.id === deckId ? {...d, name: newName} : d)
+        flashcardDecks: proj.flashcardDecks.map(d => d.id === deckId ? {...d, ...updates} : d)
     }));
+  };
+  
+  const handleOpenDeckEditor = (deck: FlashcardDeck) => {
+    setDeckToEdit(deck);
+    setIsEditDeckModalOpen(true);
+    setIsAIFlashcardsHubOpen(false);
   };
 
   // Files
@@ -622,8 +629,6 @@ const App: React.FC = () => {
       </div>
     );
   }
-  
-  const studyingDeck = activeProject.flashcardDecks.find(d => d.id === studyingDeckId);
 
   return (
     <div className="min-h-screen bg-jam-yellow-light dark:bg-slate-900">
@@ -634,7 +639,7 @@ const App: React.FC = () => {
         onOpenProjectManager={() => setIsProjectManagerOpen(true)}
         onAddTask={() => setIsAddTaskModalOpen(true)}
         onOpenSprintGenerator={() => setIsSprintGeneratorOpen(true)}
-        onOpenFlashcardGenerator={() => setIsFlashcardGeneratorOpen(true)}
+        onOpenAIFlashcardsHub={() => setIsAIFlashcardsHubOpen(true)}
         onOpenImportModal={() => setIsImportModalOpen(true)}
         onOpenProjectFilesModal={() => setIsProjectFilesModalOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
@@ -667,12 +672,6 @@ const App: React.FC = () => {
                 onSettingsChange={handleTimerSettingsChange}
                 onPomodorosChange={handlePomodorosChange}
             />
-            <FlashcardLibrary
-                decks={activeProject.flashcardDecks}
-                onStudyDeck={handleOpenFlashcardsModal}
-                onDeleteDeck={handleDeleteDeck}
-                onUpdateDeckName={handleUpdateDeckName}
-            />
             <BrainDump 
                 notes={activeProject.brainDumpNotes}
                 onNotesChange={handleBrainDumpChange}
@@ -683,6 +682,7 @@ const App: React.FC = () => {
       
       {/* Modals */}
       {isAddTaskModalOpen && <AddTaskModal onClose={() => setIsAddTaskModalOpen(false)} onAddTask={handleAddTask} />}
+      
       {isAIAssistantModalOpen && (
         <AIAssistantModal
           isOpen={isAIAssistantModalOpen}
@@ -695,6 +695,7 @@ const App: React.FC = () => {
           onAddSubtasks={handleAddSubtasksFromAI}
         />
       )}
+      
       {isSprintGeneratorOpen && (
         <LearningResourcesModal 
             isOpen={isSprintGeneratorOpen}
@@ -704,32 +705,49 @@ const App: React.FC = () => {
             projectFiles={activeProject.files}
         />
       )}
-      {isFlashcardGeneratorOpen && (
-        <FileManagerModal
-            isOpen={isFlashcardGeneratorOpen}
-            onClose={() => setIsFlashcardGeneratorOpen(false)}
+
+      {isAIFlashcardsHubOpen && (
+        <AIFlashcardsHubModal
+            isOpen={isAIFlashcardsHubOpen}
+            onClose={() => setIsAIFlashcardsHubOpen(false)}
+            decks={activeProject.flashcardDecks}
             onGenerate={handleGenerateFlashcards}
+            onStudyDeck={handleOpenFlashcardsModal}
+            onEditDeck={handleOpenDeckEditor}
+            onDeleteDeck={handleDeleteDeck}
             isLoading={aiIsLoading}
             projectFiles={activeProject.files}
         />
       )}
+
+      {isEditDeckModalOpen && deckToEdit && (
+        <EditDeckModal
+            isOpen={isEditDeckModalOpen}
+            onClose={() => setIsEditDeckModalOpen(false)}
+            deck={deckToEdit}
+            onSave={handleUpdateDeck}
+        />
+      )}
+
       {isFlashcardsModalOpen && studyingDeck && (
         <FlashcardsModal
           isOpen={isFlashcardsModalOpen}
           onClose={() => setIsFlashcardsModalOpen(false)}
-          flashcards={studyingDeck.flashcards}
+          deck={studyingDeck}
           onForceRender={handleForceRenderFlashcards}
           isRendering={isLatexRendering}
-          studyingDeckId={studyingDeckId}
           onUpdateFlashcardStatus={handleUpdateFlashcardStatus}
           maxWidth="max-w-2xl"
         />
       )}
+
       {isSettingsOpen && <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} onClearAllData={handleClearAllData} />}
+      
       {isImportModalOpen && <ImportFromSheetModal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} onImport={(tasks) => {
           tasks.forEach(t => handleAddTask(t));
           setIsImportModalOpen(false);
       }} />}
+      
       {isProjectManagerOpen && (
         <ProjectManager
           isOpen={isProjectManagerOpen}
@@ -741,6 +759,7 @@ const App: React.FC = () => {
           onImportProject={handleImportProject}
         />
       )}
+      
       {isProjectFilesModalOpen && (
         <ProjectFilesModal
             isOpen={isProjectFilesModalOpen}
@@ -751,6 +770,7 @@ const App: React.FC = () => {
             onDeleteFile={handleDeleteFile}
         />
       )}
+      
       {confirmation && (
         <ConfirmationModal
             isOpen={true}
@@ -760,6 +780,7 @@ const App: React.FC = () => {
             message={confirmation.message}
         />
       )}
+
       <UndoToast
         lastDeletedTaskInfo={lastDeletedTask}
         onUndo={handleUndoDelete}

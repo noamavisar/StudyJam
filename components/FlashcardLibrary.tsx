@@ -48,7 +48,7 @@ const FlashcardLibrary: React.FC<FlashcardLibraryProps> = ({ decks, onStudyDeck,
 
             <div className="space-y-2 max-h-48 overflow-y-auto pr-2">
                 {decks.length > 0 ? (
-                    decks.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map(deck => (
+                    [...decks].sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map(deck => (
                         <div key={deck.id} className="group flex items-center justify-between p-2 bg-slate-100 dark:bg-slate-900/50 rounded-md hover:bg-slate-200 dark:hover:bg-slate-700/50">
                             <div className="flex-1 min-w-0 mr-2">
                                 {editingDeckId === deck.id ? (

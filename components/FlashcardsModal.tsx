@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Modal from './Modal';
-import { Flashcard, FlashcardReviewStatus } from '../types';
+import { Flashcard, FlashcardDeck, FlashcardReviewStatus } from '../types';
 
 declare global {
   interface Window {
@@ -11,11 +11,10 @@ declare global {
 interface FlashcardsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  flashcards: Flashcard[];
+  deck: FlashcardDeck;
   onForceRender: () => void;
   isRendering: boolean;
-  studyingDeckId: string | null;
-  onUpdateFlashcardStatus: (deckId: string, cardIndex: number, status: FlashcardReviewStatus) => void;
+  onUpdateFlashcardStatus: (deckId: string, cardId: string, status: FlashcardReviewStatus) => void;
   maxWidth?: string;
 }
 
@@ -39,7 +38,7 @@ function ensureMathJaxIsReady(timeout = 7000): Promise<void> {
 
 const FONT_SIZES_PX = [12, 14, 16, 18, 24, 32, 48, 64, 80, 96];
 
-const FlashcardsModal: React.FC<FlashcardsModalProps> = ({ isOpen, onClose, flashcards, onForceRender, isRendering, studyingDeckId, onUpdateFlashcardStatus, maxWidth }) => {
+const FlashcardsModal: React.FC<FlashcardsModalProps> = ({ isOpen, onClose, deck, onForceRender, isRendering, onUpdateFlashcardStatus, maxWidth }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [reviewFilter, setReviewFilter] = useState<FlashcardReviewStatus | 'All'>('All');
@@ -48,19 +47,18 @@ const FlashcardsModal: React.FC<FlashcardsModalProps> = ({ isOpen, onClose, flas
   const backContentRef = useRef<HTMLDivElement>(null);
 
   const filteredFlashcards = useMemo(() => {
-    const cardsWithOriginalIndex = flashcards.map((card, index) => ({
+    const cardsWithDefaults = deck.flashcards.map(card => ({
         ...card,
-        originalIndex: index,
         reviewStatus: card.reviewStatus || FlashcardReviewStatus.New,
     }));
 
     if (reviewFilter === 'All') {
-        return cardsWithOriginalIndex;
+        return cardsWithDefaults;
     }
-    return cardsWithOriginalIndex.filter(card => card.reviewStatus === reviewFilter);
-  }, [flashcards, reviewFilter]);
+    return cardsWithDefaults.filter(card => card.reviewStatus === reviewFilter);
+  }, [deck.flashcards, reviewFilter]);
 
-  // FIX: This hook safely handles cases where the filtered list shrinks.
+  // This hook safely handles cases where the filtered list shrinks.
   // If the user is on the last card and it's removed, this prevents an
   // out-of-bounds error by moving the index to the new last card.
   useEffect(() => {
@@ -72,7 +70,7 @@ const FlashcardsModal: React.FC<FlashcardsModalProps> = ({ isOpen, onClose, flas
   useEffect(() => {
     setCurrentIndex(0);
     setIsFlipped(false);
-  }, [reviewFilter]);
+  }, [reviewFilter, deck.id]);
 
   useEffect(() => {
     if (isOpen) {
@@ -84,47 +82,26 @@ const FlashcardsModal: React.FC<FlashcardsModalProps> = ({ isOpen, onClose, flas
   }, [isOpen]);
   
   const sanitizeAndLinearize = (htmlString: string): string => {
-    // This regex finds content within all standard MathJax delimiters:
-    // $$...$$, $...$, \[...\], \(...\)
-    // It's non-greedy to handle multiple expressions on one line.
     const mathRegex = /(\$\$[\s\S]+?\$\$|\$[^$]+\$|\\\[[\s\S]+?\\]|\\\([\s\S]+?\\\))/g;
-
     try {
-        // Step 1: Clean Hebrew characters from within LaTeX delimiters in the raw HTML string.
         const cleanedLatexHtml = htmlString.replace(mathRegex, (match) => {
-            let startDelim = '';
-            let endDelim = '';
-
+            let startDelim = '', endDelim = '';
             if (match.startsWith('$$') && match.endsWith('$$')) { startDelim = '$$'; endDelim = '$$'; }
             else if (match.startsWith('\\[') && match.endsWith('\\]')) { startDelim = '\\['; endDelim = '\\]'; }
             else if (match.startsWith('\\(') && match.endsWith('\\)')) { startDelim = '\\('; endDelim = '\\)'; }
             else if (match.startsWith('$') && match.endsWith('$')) { startDelim = '$'; endDelim = '$'; }
             else { return match; }
-
             const content = match.substring(startDelim.length, match.length - endDelim.length);
-            
-            // Regex to find and remove Hebrew characters (Unicode range U+0590 to U+05FF).
-            // Replace with a space to prevent accidentally merging LaTeX commands.
             const cleanedContent = content.replace(/[\u0590-\u05FF]/g, ' ');
-            
             return startDelim + cleanedContent + endDelim;
         });
-
-        // Step 2: Linearize the text flow.
-        // Create a temporary element to parse the cleaned HTML.
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = cleanedLatexHtml;
-        
-        // .textContent correctly extracts the text, interpreting block-level
-        // elements as separators, which helps create a single, flowing line of text.
         const linearizedText = tempDiv.textContent || tempDiv.innerText || '';
-        
-        // Normalize whitespace to ensure a clean result.
         return linearizedText.replace(/\s\s+/g, ' ').trim();
-
     } catch (e) {
         console.error("Error sanitizing content", e);
-        return htmlString; // Fallback to the original string on any error.
+        return htmlString;
     }
   };
 
@@ -156,7 +133,7 @@ const FlashcardsModal: React.FC<FlashcardsModalProps> = ({ isOpen, onClose, flas
     }
   }, [currentIndex, filteredFlashcards, isOpen]);
 
-  if (!isOpen || flashcards.length === 0) {
+  if (!isOpen || deck.flashcards.length === 0) {
     return null;
   }
   
@@ -176,21 +153,14 @@ const FlashcardsModal: React.FC<FlashcardsModalProps> = ({ isOpen, onClose, flas
     }, 150);
   };
   
-  // FIX: A new, robust handler for the 'Good' and 'Again' buttons.
   const handleReviewAction = (status: FlashcardReviewStatus) => {
     const currentCard = filteredFlashcards[currentIndex];
-    if (studyingDeckId && currentCard) {
-      // This is the action that will trigger the prop change.
-      onUpdateFlashcardStatus(studyingDeckId, currentCard.originalIndex, status);
+    if (deck.id && currentCard) {
+      onUpdateFlashcardStatus(deck.id, currentCard.id, status);
   
-      // If we are viewing "All Cards", the card status changes but it doesn't leave the view.
-      // So, we must manually advance to the next card.
       if (reviewFilter === 'All') {
         handleNext();
       } else {
-        // When in a filtered view, the card's removal from the list IS the "next" action.
-        // We just prepare the UI for it by un-flipping the card. The `useEffect` hook above
-        // handles the edge case of removing the last card.
         setIsFlipped(false);
       }
     }
@@ -207,9 +177,8 @@ const FlashcardsModal: React.FC<FlashcardsModalProps> = ({ isOpen, onClose, flas
     [FlashcardReviewStatus.Learned]: { color: 'bg-green-400 dark:bg-green-500', label: 'Learned' },
   };
 
-
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Study Flashcards" maxWidth={maxWidth}>
+    <Modal isOpen={isOpen} onClose={onClose} title={`Studying: ${deck.name}`} maxWidth={maxWidth}>
       <div className="flex flex-col items-center space-y-4">
         {/* Top bar with filter and tools */}
         <div className="w-full flex justify-between items-center gap-2">

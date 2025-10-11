@@ -34,6 +34,7 @@ export interface Subtask {
 }
 
 export interface Flashcard {
+  id: string;
   question: string;
   answer: string;
   reviewStatus?: FlashcardReviewStatus;

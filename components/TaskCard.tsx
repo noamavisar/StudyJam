@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { Task, AIAssistantMode, Flashcard, Priority, FlashcardDeck, Subtask } from '../types';
 import { PRIORITY_COLORS, PRIORITIES } from '../constants';
 
@@ -138,7 +139,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onDeleteTask, onAddSubtask, o
       const tempDeck: FlashcardDeck = {
         id: `task-${task.id}-${Date.now()}`,
         name: `Flashcards for "${task.title}"`,
-        flashcards: task.flashcards,
+        flashcards: task.flashcards.map(c => ({...c, id: c.id || uuidv4() })),
         createdAt: new Date().toISOString(),
       };
       onOpenFlashcardTask(tempDeck);

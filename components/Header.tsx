@@ -9,7 +9,7 @@ interface HeaderProps {
   onOpenProjectManager: () => void;
   onAddTask: () => void;
   onOpenSprintGenerator: () => void;
-  onOpenFlashcardGenerator: () => void;
+  onOpenAIFlashcardsHub: () => void;
   onOpenImportModal: () => void;
   onOpenProjectFilesModal: () => void;
   onOpenSettings: () => void;
@@ -43,9 +43,9 @@ const Header: React.FC<HeaderProps> = (props) => {
               <span>AI Sprint</span>
             </button>
             <button
-              onClick={props.onOpenFlashcardGenerator}
+              onClick={props.onOpenAIFlashcardsHub}
               className="hidden md:flex items-center space-x-2 px-3 py-1.5 text-sm font-semibold text-jam-dark dark:text-slate-200 bg-white dark:bg-slate-800 rounded-lg border border-jam-border dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-              title="Generate Flashcards with AI"
+              title="Manage & Generate AI Flashcards"
             >
               <span role="img" aria-label="cards">🃏</span>
               <span>AI Flashcards</span>
