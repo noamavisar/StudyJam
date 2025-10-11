@@ -1,5 +1,5 @@
 import React from 'react';
-import { Task, TaskStatus, AIAssistantMode, Flashcard, Priority, FlashcardDeck } from '../types';
+import { Task, TaskStatus, AIAssistantMode, Flashcard, Priority, FlashcardDeck, Subtask } from '../types';
 import TaskCard from './TaskCard';
 import { STATUS_COLORS } from '../constants';
 
@@ -9,6 +9,7 @@ interface KanbanColumnProps {
   onDeleteTask: (taskId: string) => void;
   onAddSubtask: (taskId: string, subtaskText: string) => void;
   onToggleSubtask: (taskId: string, subtaskId: string) => void;
+  onUpdateSubtask: (taskId: string, subtaskId: string, updates: Partial<Subtask>) => void;
   onUpdateTask: (taskId: string, updates: Partial<Task>) => void;
   onUpdateTaskTime: (taskId: string, newTime: number) => void;
   onUpdateTaskPriority: (taskId: string, newPriority: Priority) => void;

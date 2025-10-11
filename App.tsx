@@ -47,7 +47,7 @@ function useLocalStorage<T>(key: string, initialValue: T): [T, React.Dispatch<Re
 
                       if (dateA && !dateB) return -1;
                       if (!dateA && dateB) return 1;
-                      if (dateA && dateB) return dateA.getTime() - dateB.getTime();
+                      if (dateA && dateB) return dateA.getTime() - b.getTime();
                       
                       return 0;
                   }).map((task: Task, index: number) => ({...task, order: index}));
@@ -338,6 +338,22 @@ const App: React.FC = () => {
           ? { ...t, subtasks: [...(t.subtasks || []), newSubtask] }
           : t
       )
+    }));
+  };
+
+  const handleUpdateSubtask = (taskId: string, subtaskId: string, updates: Partial<Subtask>) => {
+    updateActiveProject(proj => ({
+      ...proj,
+      tasks: proj.tasks.map(t =>
+        t.id === taskId
+          ? {
+              ...t,
+              subtasks: (t.subtasks || []).map(st =>
+                st.id === subtaskId ? { ...st, ...updates } : st
+              ),
+            }
+          : t
+      ),
     }));
   };
 
@@ -635,6 +651,7 @@ const App: React.FC = () => {
               onDeleteTask={handleDeleteTask}
               onAddSubtask={handleAddSubtask}
               onToggleSubtask={handleToggleSubtask}
+              onUpdateSubtask={handleUpdateSubtask}
               onUpdateTask={handleUpdateTask}
               onUpdateTaskTime={(id, time) => handleUpdateTask(id, { estimatedTime: time })}
               onUpdateTaskPriority={(id, prio) => handleUpdateTask(id, { priority: prio })}

@@ -84,17 +84,47 @@ const FlashcardsModal: React.FC<FlashcardsModalProps> = ({ isOpen, onClose, flas
   }, [isOpen]);
   
   const sanitizeAndLinearize = (htmlString: string): string => {
+    // This regex finds content within all standard MathJax delimiters:
+    // $$...$$, $...$, \[...\], \(...\)
+    // It's non-greedy to handle multiple expressions on one line.
+    const mathRegex = /(\$\$[\s\S]+?\$\$|\$[^$]+\$|\\\[[\s\S]+?\\]|\\\([\s\S]+?\\\))/g;
+
     try {
+        // Step 1: Clean Hebrew characters from within LaTeX delimiters in the raw HTML string.
+        const cleanedLatexHtml = htmlString.replace(mathRegex, (match) => {
+            let startDelim = '';
+            let endDelim = '';
+
+            if (match.startsWith('$$') && match.endsWith('$$')) { startDelim = '$$'; endDelim = '$$'; }
+            else if (match.startsWith('\\[') && match.endsWith('\\]')) { startDelim = '\\['; endDelim = '\\]'; }
+            else if (match.startsWith('\\(') && match.endsWith('\\)')) { startDelim = '\\('; endDelim = '\\)'; }
+            else if (match.startsWith('$') && match.endsWith('$')) { startDelim = '$'; endDelim = '$'; }
+            else { return match; }
+
+            const content = match.substring(startDelim.length, match.length - endDelim.length);
+            
+            // Regex to find and remove Hebrew characters (Unicode range U+0590 to U+05FF).
+            // Replace with a space to prevent accidentally merging LaTeX commands.
+            const cleanedContent = content.replace(/[\u0590-\u05FF]/g, ' ');
+            
+            return startDelim + cleanedContent + endDelim;
+        });
+
+        // Step 2: Linearize the text flow.
+        // Create a temporary element to parse the cleaned HTML.
         const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = htmlString;
-        // textContent is used to get the raw text, which helps browsers correctly
-        // insert spaces for block elements, effectively linearizing the content.
-        let text = tempDiv.textContent || tempDiv.innerText || '';
-        // Normalize whitespace to ensure a clean, single line of text.
-        return text.replace(/\s\s+/g, ' ').trim();
+        tempDiv.innerHTML = cleanedLatexHtml;
+        
+        // .textContent correctly extracts the text, interpreting block-level
+        // elements as separators, which helps create a single, flowing line of text.
+        const linearizedText = tempDiv.textContent || tempDiv.innerText || '';
+        
+        // Normalize whitespace to ensure a clean result.
+        return linearizedText.replace(/\s\s+/g, ' ').trim();
+
     } catch (e) {
         console.error("Error sanitizing content", e);
-        return htmlString; // Fallback to original string on error
+        return htmlString; // Fallback to the original string on any error.
     }
   };
 

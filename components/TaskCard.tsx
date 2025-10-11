@@ -7,6 +7,7 @@ interface TaskCardProps {
   onDeleteTask: (taskId: string) => void;
   onAddSubtask: (taskId: string, subtaskText: string) => void;
   onToggleSubtask: (taskId: string, subtaskId: string) => void;
+  onUpdateSubtask: (taskId: string, subtaskId: string, updates: Partial<Subtask>) => void;
   onUpdateTask: (taskId: string, updates: Partial<Task>) => void;
   onUpdateTaskTime: (taskId: string, newTime: number) => void;
   onUpdateTaskPriority: (taskId: string, newPriority: Priority) => void;
@@ -48,7 +49,7 @@ const getDateStatus = (dueDateString?: string) => {
 };
 
 
-const TaskCard: React.FC<TaskCardProps> = ({ task, onDeleteTask, onAddSubtask, onToggleSubtask, onUpdateTask, onUpdateTaskTime, onUpdateTaskPriority, onUpdateTaskDueDate, onOpenAIAssistant, onOpenFlashcardTask, sharedDateColor }) => {
+const TaskCard: React.FC<TaskCardProps> = ({ task, onDeleteTask, onAddSubtask, onToggleSubtask, onUpdateSubtask, onUpdateTask, onUpdateTaskTime, onUpdateTaskPriority, onUpdateTaskDueDate, onOpenAIAssistant, onOpenFlashcardTask, sharedDateColor }) => {
   const [newSubtask, setNewSubtask] = useState('');
   const [isEditingTime, setIsEditingTime] = useState(false);
   const [editedTime, setEditedTime] = useState(task.estimatedTime);
@@ -58,6 +59,8 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onDeleteTask, onAddSubtask, o
   const [editedTitle, setEditedTitle] = useState(task.title);
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const [editedDescription, setEditedDescription] = useState(task.description);
+  const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
+  const [editedSubtaskText, setEditedSubtaskText] = useState('');
   
   const timeEditorRef = useRef<HTMLDivElement>(null);
   const priorityEditorRef = useRef<HTMLDivElement>(null);
@@ -140,6 +143,26 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onDeleteTask, onAddSubtask, o
       };
       onOpenFlashcardTask(tempDeck);
     }
+  };
+  
+  const handleStartEditSubtask = (subtask: Subtask) => {
+    setEditingSubtaskId(subtask.id);
+    setEditedSubtaskText(subtask.text);
+  };
+
+  const handleCancelEditSubtask = () => {
+    setEditingSubtaskId(null);
+    setEditedSubtaskText('');
+  };
+
+  const handleSaveSubtask = () => {
+    if (editingSubtaskId && editedSubtaskText.trim()) {
+      const originalSubtask = task.subtasks?.find(st => st.id === editingSubtaskId);
+      if (originalSubtask && originalSubtask.text !== editedSubtaskText.trim()) {
+        onUpdateSubtask(task.id, editingSubtaskId, { text: editedSubtaskText.trim() });
+      }
+    }
+    handleCancelEditSubtask();
   };
   
   const subtasks = task.subtasks || [];
@@ -278,7 +301,31 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onDeleteTask, onAddSubtask, o
                 onChange={() => onToggleSubtask(task.id, subtask.id)}
                 className="w-4 h-4 text-jam-blue bg-slate-100 border-slate-300 rounded focus:ring-jam-blue dark:focus:ring-pink-600 dark:ring-offset-slate-800 focus:ring-2 dark:bg-slate-700 dark:border-slate-600"
               />
-              <label className={`ml-2 ${subtask.completed ? 'line-through text-slate-400' : `${priorityConfig.text}`}`}>{subtask.text}</label>
+              {editingSubtaskId === subtask.id ? (
+                <input
+                  type="text"
+                  value={editedSubtaskText}
+                  onChange={(e) => setEditedSubtaskText(e.target.value)}
+                  onBlur={handleSaveSubtask}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSaveSubtask();
+                    }
+                    if (e.key === 'Escape') handleCancelEditSubtask();
+                  }}
+                  className={`ml-2 flex-grow min-w-0 bg-white/50 dark:bg-slate-900/50 rounded-sm px-1 text-sm ${priorityConfig.text} focus:outline-none focus:ring-1 focus:ring-jam-blue dark:focus:ring-pink-500`}
+                  autoFocus
+                />
+              ) : (
+                <label
+                  onClick={() => !subtask.completed && handleStartEditSubtask(subtask)}
+                  className={`ml-2 truncate ${subtask.completed ? 'line-through text-slate-400' : `${priorityConfig.text} cursor-pointer`}`}
+                  title={subtask.text}
+                >
+                  {subtask.text}
+                </label>
+              )}
             </div>
           ))}
         </div>
