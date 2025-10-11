@@ -12,14 +12,12 @@ interface ProjectManagerProps {
   onAddProject: (name: string) => void;
   onRenameProject: (projectId: string, newName: string) => void;
   onDeleteProject: (projectId: string) => void;
-  onImportProject: (projectData: Omit<Project, 'id'>) => void;
 }
 
-const ProjectManager: React.FC<ProjectManagerProps> = ({ isOpen, onClose, projects, onAddProject, onRenameProject, onDeleteProject, onImportProject }) => {
+const ProjectManager: React.FC<ProjectManagerProps> = ({ isOpen, onClose, projects, onAddProject, onRenameProject, onDeleteProject }) => {
   const [newProjectName, setNewProjectName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
-  const importInputRef = useRef<HTMLInputElement>(null);
   
   const handleAddNewProject = (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,44 +83,12 @@ const ProjectManager: React.FC<ProjectManagerProps> = ({ isOpen, onClose, projec
     URL.revokeObjectURL(url);
   };
 
-  const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const result = event.target?.result;
-        if (typeof result !== 'string') throw new Error("File content is not readable.");
-        
-        const parsedProject = JSON.parse(result);
-        if (parsedProject && typeof parsedProject.name === 'string' && Array.isArray(parsedProject.tasks)) {
-          const { id, ...projectData } = parsedProject;
-          onImportProject(projectData);
-          onClose();
-        } else {
-          alert("Invalid project file format.");
-        }
-      } catch (error) {
-        console.error("Failed to import project:", error);
-        alert("Failed to import project. Please ensure it's a valid .studyjam.json file.");
-      } finally {
-        if (e.target) e.target.value = '';
-      }
-    };
-    reader.onerror = () => {
-      alert("Error reading file.");
-      if (e.target) e.target.value = '';
-    };
-    reader.readAsText(file);
-  };
-
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Project Manager">
       <div className="space-y-4">
         {/* Create New Project Section */}
         <div>
-          <h3 className="text-md font-semibold text-jam-dark dark:text-slate-200 mb-2">Create or Import a Project</h3>
+          <h3 className="text-md font-semibold text-jam-dark dark:text-slate-200 mb-2">Create New Project</h3>
           <form onSubmit={handleAddNewProject} className="flex space-x-2">
             <input
               type="text"
@@ -135,16 +101,7 @@ const ProjectManager: React.FC<ProjectManagerProps> = ({ isOpen, onClose, projec
                 type="submit" 
                 className="px-4 py-2 text-sm font-medium text-white bg-jam-dark rounded-lg hover:bg-black dark:bg-pink-600 dark:hover:bg-pink-700 flex-shrink-0"
             >
-              Add
-            </button>
-            <input type="file" ref={importInputRef} className="hidden" accept=".studyjam.json,application/json" onChange={handleFileImport} />
-            <button
-                type="button"
-                onClick={() => importInputRef.current?.click()}
-                className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 flex-shrink-0"
-                title="Import project from file"
-            >
-                Import from File...
+              Add Project
             </button>
           </form>
         </div>

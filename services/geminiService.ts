@@ -126,7 +126,7 @@ export async function generateFlashcards(topic: string, files: File[], linkFiles
     const linkParts = linkFiles.map(f => ({ text: `Web Resource Reference: ${f.name} at ${f.url}` }));
 
     const prompt = `
-        Generate a comprehensive set of flashcards for the topic: "${topic}" IN HEBREW.
+        Generate a comprehensive set of flashcards based on the following topic/instruction: "${topic}" IN HEBREW.
         The entire text of the question and answer should be in Hebrew.
         If study materials (files, links) are provided, they are the primary source.
         Each flashcard must have a 'question' and an 'answer'.

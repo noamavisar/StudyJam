@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Project } from '../types';
 import ProjectChooser from './ProjectChooser';
 
@@ -11,6 +11,7 @@ interface HeaderProps {
   onOpenSprintGenerator: () => void;
   onOpenAIFlashcardsHub: () => void;
   onOpenImportModal: () => void;
+  onTriggerProjectImport: () => void;
   onOpenProjectFilesModal: () => void;
   onOpenSettings: () => void;
   theme: 'light' | 'dark';
@@ -18,6 +19,19 @@ interface HeaderProps {
 }
 
 const Header: React.FC<HeaderProps> = (props) => {
+  const [isImportMenuOpen, setIsImportMenuOpen] = useState(false);
+  const importMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (importMenuRef.current && !importMenuRef.current.contains(event.target as Node)) {
+        setIsImportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   return (
     <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm border-b border-jam-border dark:border-slate-800 sticky top-0 z-20">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -58,14 +72,31 @@ const Header: React.FC<HeaderProps> = (props) => {
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4"><path d="M3.75 2a.75.75 0 0 0-.75.75v14.5a.75.75 0 0 0 .75.75h12.5a.75.75 0 0 0 .75-.75V8.25a.75.75 0 0 0-.75-.75h-5a.75.75 0 0 1-.75-.75V2a.75.75 0 0 0-.75-.75H3.75Z" /></svg>
                 <span>Project Files</span>
             </button>
-             <button
-              onClick={props.onOpenImportModal}
-              className="hidden md:flex items-center space-x-2 px-3 py-1.5 text-sm font-semibold text-jam-dark dark:text-slate-200 bg-white dark:bg-slate-800 rounded-lg border border-jam-border dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-              title="Import from Google Sheets"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4"><path d="M3.25 4A2.25 2.25 0 0 0 1 6.25v7.5A2.25 2.25 0 0 0 3.25 16h7.5A2.25 2.25 0 0 0 13 13.75v-7.5A2.25 2.25 0 0 0 10.75 4h-7.5ZM2.5 6.25c0-.414.336-.75.75-.75h7.5c.414 0 .75.336.75.75v7.5c0 .414-.336.75-.75.75h-7.5a.75.75 0 0 1-.75-.75v-7.5Zm12-1.5A2.25 2.25 0 0 0 12.25 7v7.5a.75.75 0 0 0 1.5 0v-7.5a.75.75 0 0 1 .75-.75h2.25a.75.75 0 0 0 0-1.5h-2.25Z" /></svg>
-                <span>Import</span>
-            </button>
+            <div className="relative hidden md:inline-block" ref={importMenuRef}>
+              <button
+                onClick={() => setIsImportMenuOpen(!isImportMenuOpen)}
+                className="flex items-center space-x-2 px-3 py-1.5 text-sm font-semibold text-jam-dark dark:text-slate-200 bg-white dark:bg-slate-800 rounded-lg border border-jam-border dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                title="Import data"
+              >
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4"><path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z" /><path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" /></svg>
+                  <span>Import</span>
+                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className={`w-4 h-4 text-slate-400 transition-transform ${isImportMenuOpen ? 'transform rotate-180' : ''}`}><path fillRule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" /></svg>
+              </button>
+              {isImportMenuOpen && (
+                 <div className="absolute z-30 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-slate-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                  <div className="py-1">
+                    <button onClick={() => { props.onOpenImportModal(); setIsImportMenuOpen(false); }} className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 text-green-500"><path d="M3.25 4A2.25 2.25 0 0 0 1 6.25v7.5A2.25 2.25 0 0 0 3.25 16h7.5A2.25 2.25 0 0 0 13 13.75v-7.5A2.25 2.25 0 0 0 10.75 4h-7.5ZM2.5 6.25c0-.414.336-.75.75-.75h7.5c.414 0 .75.336.75.75v7.5c0 .414-.336.75-.75.75h-7.5a.75.75 0 0 1-.75-.75v-7.5Zm12-1.5A2.25 2.25 0 0 0 12.25 7v7.5a.75.75 0 0 0 1.5 0v-7.5a.75.75 0 0 1 .75-.75h2.25a.75.75 0 0 0 0-1.5h-2.25Z" /></svg>
+                        <span>From Google Sheets...</span>
+                    </button>
+                    <button onClick={() => { props.onTriggerProjectImport(); setIsImportMenuOpen(false); }} className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 text-blue-500"><path fillRule="evenodd" d="M12.5 2.25a.75.75 0 0 0-1.5 0v3.313c-1.12.33-2.022.983-2.625 1.844a.75.75 0 0 0 1.25.866A3.999 3.999 0 0 1 12.5 5.263V2.25Z" clipRule="evenodd" /><path d="M8.125 4.063a.75.75 0 0 0-1.25-.866A4.01 4.01 0 0 0 4.25 5.263v3.312a3.999 3.999 0 0 1 2.625 3.012.75.75 0 0 0 1.444-.437A5.502 5.502 0 0 0 9.75 8.575V5.263a5.5 5.5 0 0 0-1.625-1.2Z" /><path d="M12.5 10.75a.75.75 0 0 1 .75.75v3.313c1.12.33 2.022.983 2.625 1.844a.75.75 0 0 1-1.25.866A3.999 3.999 0 0 0 12.5 14.737V17.75a.75.75 0 0 1-1.5 0v-3.313c-1.12-.33-2.022-.983-2.625-1.844a.75.75 0 0 1 1.25-.866A3.999 3.999 0 0 0 12.5 14.737V11.5a.75.75 0 0 1 .75-.75Z" /></svg>
+                        <span>From Project File...</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
             <button 
               onClick={props.onAddTask}
               className="flex items-center space-x-2 px-4 py-2 text-sm font-semibold text-white bg-jam-dark rounded-lg hover:bg-black dark:bg-pink-600 dark:hover:bg-pink-700 transition-colors shadow"
